@@ -1,4 +1,5 @@
 *.exe
+!release/IkeaLampen.exe
 *.exe.old
 *.exe.new
 config.json

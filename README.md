@@ -9,13 +9,15 @@ Windows-programma om je IKEA-lampen met een **DIRIGERA-hub** vanaf je pc te bedi
 
 ## Installeren
 
-1. Download `IkeaLampen.exe` bij de nieuwste [release](https://github.com/habborubriek-sys/Ikealampen/releases/latest).
+1. Download [`IkeaLampen.exe`](https://raw.githubusercontent.com/habborubriek-sys/Ikealampen/main/release/IkeaLampen.exe) (map `release/`).
 2. Zet hem in een vaste map (bijv. Documenten) en start hem.
 3. Klik op **Hub zoeken**, druk op de knop onder op de hub en klik op **Klaar**.
 
 Nieuwe versies verschijnen vanzelf in het programma (knop *Nu bijwerken*).
 
 ## Techniek
+
+Updates: de app leest `release/latest.json` (versie, download-URL en SHA-256) en vervangt zichzelf.
 
 C# / WinForms op .NET Framework 4.7.2 (standaard aanwezig in Windows 10/11). Praat lokaal met de
 DIRIGERA via de (onofficiële) REST-interface op poort 8443. Bouwen: `./build.sh` (Mono `mcs`).

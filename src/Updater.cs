@@ -10,7 +10,7 @@ using System.Text;
 namespace IkeaLampen
 {
     // ------------------------------------------------------------------
-    // Updates via GitHub Releases (github.com/habborubriek-sys/ikea-lampen).
+    // Updates via de repository github.com/habborubriek-sys/Ikealampen (map release/).
     // Werkwijze: nieuwe exe downloaden naast de huidige, de draaiende exe
     // hernoemen naar .old (dat mag in Windows), de nieuwe op zijn plek
     // zetten en opnieuw starten. De .old wordt bij de volgende start opgeruimd.
@@ -20,7 +20,7 @@ namespace IkeaLampen
         const string Repo = "habborubriek-sys/Ikealampen";
         const string AssetName = "IkeaLampen.exe";
 
-        public class Release { public Version Version; public string Tag, Notes, DownloadUrl, PageUrl; }
+        public class Release { public Version Version; public string Tag, Notes, DownloadUrl, PageUrl, Sha256; }
 
         public static Version Current { get { return Assembly.GetExecutingAssembly().GetName().Version; } }
 
@@ -48,23 +48,25 @@ namespace IkeaLampen
             return Version.TryParse(string.Join(".", parts.Take(4)), out v) ? v : null;
         }
 
-        // Geeft de nieuwste release terug als die nieuwer is dan deze versie, anders null.
+        // Leest release/latest.json uit de repository, bijv.:
+        // { "version": "1.3.1", "notes": "...", "url": "https://raw.githubusercontent.com/.../IkeaLampen.exe", "sha256": "..." }
+        // Geeft de release terug als die nieuwer is dan deze versie, anders null.
         public static Release CheckForUpdate()
         {
-            var json = Json.Parse(Get("https://api.github.com/repos/" + Repo + "/releases/latest", "application/vnd.github+json"))
-                       as Dictionary<string, object>;
+            var url = "https://raw.githubusercontent.com/" + Repo + "/main/release/latest.json?t=" + DateTime.UtcNow.Ticks;
+            var json = Json.Parse(Get(url, "application/json")) as Dictionary<string, object>;
             if (json == null) return null;
             var rel = new Release
             {
-                Tag = Json.Str(json, "tag_name"),
-                Notes = Json.Str(json, "body") ?? "",
-                PageUrl = Json.Str(json, "html_url"),
+                Tag = Json.Str(json, "version"),
+                Notes = Json.Str(json, "notes") ?? "",
+                DownloadUrl = Json.Str(json, "url"),
+                Sha256 = Json.Str(json, "sha256"),
+                PageUrl = "https://github.com/" + Repo,
             };
             rel.Version = ParseTag(rel.Tag);
-            foreach (var a in Json.List(Json.Get(json, "assets")))
-                if (string.Equals(Json.Str(a, "name"), AssetName, StringComparison.OrdinalIgnoreCase))
-                    rel.DownloadUrl = Json.Str(a, "browser_download_url");
-            if (rel.Version == null || rel.DownloadUrl == null) return null;
+            if (rel.Version == null || string.IsNullOrEmpty(rel.DownloadUrl)) return null;
+            if (!rel.DownloadUrl.StartsWith("https://raw.githubusercontent.com/" + Repo + "/", StringComparison.OrdinalIgnoreCase)) return null; // alleen uit onze eigen repository
             return Normalize(rel.Version) > Normalize(Current) ? rel : null;
         }
 
@@ -98,6 +100,20 @@ namespace IkeaLampen
             {
                 File.Delete(newPath);
                 throw new Exception("De gedownloade update is ongeldig.");
+            }
+
+            // Controle: klopt de vingerafdruk met wat in latest.json staat?
+            if (!string.IsNullOrEmpty(rel.Sha256))
+            {
+                string hash;
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                using (var f = File.OpenRead(newPath))
+                    hash = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+                if (!string.Equals(hash, rel.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(newPath);
+                    throw new Exception("De gedownloade update is beschadigd (controle mislukt). Probeer het later opnieuw.");
+                }
             }
 
             if (File.Exists(oldPath)) File.Delete(oldPath);
